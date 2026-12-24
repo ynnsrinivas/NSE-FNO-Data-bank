@@ -47,13 +47,13 @@ Common normalized fields include `trade_date`, `symbol`, `underlying_kind`, `ins
 
 ### Volume semantics
 
-The two NSE formats do not expose the same activity unit:
+Both NSE formats report volume in **lots (contracts)**. The importer keeps them in separate columns:
 
 - `contracts` contains legacy `CONTRACTS` and is null for UDiFF rows.
-- `traded_quantity` contains UDiFF `TtlTradgVol` and is null for legacy rows.
+- `traded_quantity` contains UDiFF `TtlTradgVol` and is null for legacy rows. Despite the column name it is lots, not units: multiply by `market_lot` for units.
 - `traded_value_rupees` converts legacy `VAL_INLAKH` to rupees and uses UDiFF `TtlTrfVal` directly.
 
-Keeping contract counts and traded quantity separate prevents invalid comparisons across the 8 July 2024 format change.
+For one volume series across the 8 July 2024 format change use `COALESCE(contracts, traded_quantity)`. Lot sizes change over time, so compare units or rupee value for long periods. Open interest is in units in both formats.
 
 ## Example queries
 

@@ -7,6 +7,7 @@ const path = require("node:path");
 const zlib = require("node:zlib");
 
 const UDIFF_START = "2024-07-08";
+const CATCH_UP_DAYS = 60;
 const MONTHS = [
   "JAN", "FEB", "MAR", "APR", "MAY", "JUN",
   "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
@@ -180,12 +181,7 @@ async function fetchWithRetries(url, attempts = 4) {
 }
 
 async function downloadDate(iso, root = __dirname) {
-  const date = parseIsoDate(iso);
-  const weekday = date.getUTCDay();
-  if (weekday === 0 || weekday === 6) {
-    console.log(`Skip ${iso}: weekend.`);
-    return { state: "skipped" };
-  }
+  parseIsoDate(iso); // weekends are tried too: Budget-day and Muhurat sessions trade on Saturdays and Sundays
 
   const destination = outputPathForDate(root, iso);
   try {
@@ -253,6 +249,35 @@ function dateRange(from, to) {
   return dates;
 }
 
+// Dates in the last `days` days up to `today` that have no archive on disk yet, oldest first.
+async function missingDates(root, today, days = CATCH_UP_DAYS) {
+  const start = new Date(parseIsoDate(today).valueOf() - days * 86_400_000).toISOString().slice(0, 10);
+  const missing = [];
+  for (const iso of dateRange(start, today)) {
+    try {
+      await fs.access(outputPathForDate(root, iso));
+    } catch {
+      missing.push(iso);
+    }
+  }
+  return missing;
+}
+
+// Try every date even if one fails; returns the dates that failed.
+async function downloadAll(dates, delay, download = downloadDate) {
+  const failed = [];
+  for (let index = 0; index < dates.length; index += 1) {
+    try {
+      await download(dates[index]);
+    } catch (error) {
+      console.error(error.message);
+      failed.push(dates[index]);
+    }
+    if (index < dates.length - 1) await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+  return failed;
+}
+
 async function main(argv = process.argv.slice(2)) {
   const args = parseArgs(argv);
   if (args.help) {
@@ -263,20 +288,23 @@ async function main(argv = process.argv.slice(2)) {
     throw new Error("Use either --date, or both --from and --to.");
   }
 
-  const dates = args.from ? dateRange(args.from, args.to) : [args.date || isoDateInIndia()];
-  for (let index = 0; index < dates.length; index += 1) {
-    await downloadDate(dates[index]);
-    if (index < dates.length - 1) await new Promise((resolve) => setTimeout(resolve, args.delay));
-  }
+  let dates;
+  if (args.from) dates = dateRange(args.from, args.to);
+  else if (args.date) dates = [args.date];
+  else dates = await missingDates(__dirname, isoDateInIndia());
+  const failed = await downloadAll(dates, args.delay);
+  if (failed.length) throw new Error(`Failed dates (retried on the next run): ${failed.join(", ")}`);
 }
 
 module.exports = {
   UDIFF_START,
   dateRange,
+  downloadAll,
   downloadDate,
   fileNameForDate,
   formatForDate,
   legacyDate,
+  missingDates,
   outputPathForDate,
   parseArgs,
   urlsForDate,

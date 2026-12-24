@@ -2,11 +2,15 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const os = require("node:os");
 const path = require("node:path");
 const {
   dateRange,
+  downloadAll,
   fileNameForDate,
   formatForDate,
+  missingDates,
   outputPathForDate,
   urlsForDate,
   validateArchive,
@@ -75,4 +79,27 @@ test("builds inclusive date ranges", () => {
   assert.deepEqual(dateRange("2024-07-05", "2024-07-08"), [
     "2024-07-05", "2024-07-06", "2024-07-07", "2024-07-08",
   ]);
+});
+
+test("catch-up lists every date without a file, weekends included", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "fno-"));
+  for (const iso of ["2026-11-06", "2026-11-09"]) {
+    const file = outputPathForDate(root, iso);
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, "x");
+  }
+  assert.deepEqual(await missingDates(root, "2026-11-10", 5), [
+    "2026-11-05", "2026-11-07", "2026-11-08", "2026-11-10",
+  ]);
+  await fs.rm(root, { recursive: true });
+});
+
+test("one failed date does not stop the others", async () => {
+  const tried = [];
+  const failed = await downloadAll(["2026-12-01", "2026-12-02", "2026-12-03"], 0, async (iso) => {
+    tried.push(iso);
+    if (iso === "2026-12-02") throw new Error("NSE unavailable");
+  });
+  assert.deepEqual(tried, ["2026-12-01", "2026-12-02", "2026-12-03"]);
+  assert.deepEqual(failed, ["2026-12-02"]);
 });

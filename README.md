@@ -31,14 +31,14 @@ The current backfill contains **1,579 validated daily archives** from **13 April
 | 2025 | 248 |
 | 2026 through 31 August | 163 |
 
-Counts include every bhavcopy published by NSE in the covered period; weekends, exchange holidays, and dates for which NSE publishes no archive are absent.
+Weekends without a session, exchange holidays, and dates for which NSE publishes no archive are absent. Special weekend sessions (Budget day, Muhurat trading) before November 2026 may still be missing; fetch them with `--date`.
 
 ## Download
 
 Node.js 20 or newer is required. There are no package dependencies.
 
 ```bash
-# Today in Asia/Kolkata
+# Today in Asia/Kolkata, plus any date missing from the last 60 days
 npm run download
 
 # One date
@@ -48,7 +48,7 @@ node index.js --date 2026-08-31
 node index.js --from 2024-07-01 --to 2024-07-10
 ```
 
-Weekends and dates for which NSE returns no file are skipped. Downloads are retried, written atomically, and accepted only after ZIP and CSV validation.
+Dates for which NSE returns no file are skipped. Weekends are tried too, because NSE holds occasional weekend sessions. Downloads are retried, written atomically, and accepted only after ZIP and CSV validation.
 
 ## Validation
 

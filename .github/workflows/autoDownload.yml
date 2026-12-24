@@ -54,6 +54,7 @@ jobs:
             node index.js
           fi
       - name: Commit new data
+        if: ${{ !cancelled() }} # keep the days that did download even if another day failed
         run: |
           if git diff --quiet -- data && [ -z "$(git status --short --untracked-files=all data)" ]; then
             echo "No new validated bhavcopy to commit."
