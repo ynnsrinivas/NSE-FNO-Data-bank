@@ -103,3 +103,13 @@ test("one failed date does not stop the others", async () => {
   assert.deepEqual(tried, ["2026-12-01", "2026-12-02", "2026-12-03"]);
   assert.deepEqual(failed, ["2026-12-02"]);
 });
+
+test("accepts old legacy files that write the day without a leading zero", () => {
+  const csv = (stamp) => [
+    "INSTRUMENT,SYMBOL,EXPIRY_DT,STRIKE_PR,OPTION_TYP,OPEN,HIGH,LOW,CLOSE,SETTLE_PR,CONTRACTS,VAL_INLAKH,OPEN_INT,CHG_IN_OI,TIMESTAMP",
+    `FUTIDX,NIFTY,31-JAN-2008,0,XX,6100,6200,6000,6150,6150,10,100,200,5,${stamp}`,
+  ].join("\n");
+  assert.equal(validateCsv(csv("1-Jan-2008"), "2008-01-01", "legacy").rows, 1);
+  assert.throws(() => validateCsv(csv("1-Jan-2008"), "2008-01-11", "legacy"), /timestamp 1-JAN-2008/);
+  assert.throws(() => validateCsv(csv("11-Jan-2008"), "2008-01-01", "legacy"), /does not match/);
+});

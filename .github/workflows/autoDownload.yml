@@ -37,6 +37,7 @@ jobs:
           node-version: 20
       - run: npm test
       - name: Download and validate bhavcopy
+        timeout-minutes: 45 # leaves time to commit what a long backfill has fetched so far
         env:
           INPUT_DATE: ${{ inputs.date }}
           INPUT_FROM: ${{ inputs.from }}

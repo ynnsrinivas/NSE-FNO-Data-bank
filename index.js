@@ -138,8 +138,9 @@ function validateCsv(csv, iso, format) {
     }
   } else {
     const expected = legacyTimestamp(iso);
-    if (first[header.indexOf("TIMESTAMP")].toUpperCase() !== expected) {
-      throw new Error(`Legacy timestamp does not match requested date ${expected}.`);
+    const actual = first[header.indexOf("TIMESTAMP")].toUpperCase();
+    if (actual.replace(/^(\d)-/, "0$1-") !== expected) { // older files write 1-JAN-2008, not 01-JAN-2008
+      throw new Error(`Legacy timestamp ${actual} does not match requested date ${expected}.`);
     }
   }
 
@@ -195,6 +196,7 @@ async function downloadDate(iso, root = __dirname) {
 
   const errors = [];
   for (const url of urlsForDate(iso)) {
+    let received = false;
     try {
       console.log(`Fetch ${url}`);
       const result = await fetchWithRetries(url);
@@ -202,6 +204,7 @@ async function downloadDate(iso, root = __dirname) {
         console.log(`No NSE F&O bhavcopy published for ${iso}.`);
         return { state: "unavailable" };
       }
+      received = true;
       const stats = validateArchive(result.buffer, iso);
       await fs.mkdir(path.dirname(destination), { recursive: true });
       const temporary = `${destination}.part`;
@@ -211,6 +214,7 @@ async function downloadDate(iso, root = __dirname) {
       return { state: "downloaded", destination, stats, url };
     } catch (error) {
       errors.push(`${url}: ${error.message}`);
+      if (received) break; // the other host serves the same file, slowly: only use it when this one is down
     }
   }
 
